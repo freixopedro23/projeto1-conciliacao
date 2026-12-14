@@ -1,6 +1,9 @@
 """Usa o PydanticAI em consultas simples à base de dados."""
 import os
-import re
+
+import sqlparse
+from sqlparse.tokens import Comment, Keyword, Number
+
 from dataclasses import dataclass
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field
@@ -8,13 +11,14 @@ from pydantic_ai import Agent, RunContext
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
+COMANDOS_PROIBIDOS = {
+    "DROP", "DELETE", "UPDATE", "INSERT", "ALTER",
+    "TRUNCATE", "GRANT", "REVOKE", "CREATE", "REPLACE",
+    "EXEC", "EXECUTE",
+}
+
 # Carrega as variáveis do arquivo .env antes de iniciar
 load_dotenv()
-
-PALAVRAS_PROIBIDAS = re.compile(
-    r"\b(DROP|DELETE|UPDATE|INSERT|ALTER|TRUNCATE|GRANT|REVOKE|CREATE|REPLACE|EXEC|EXECUTE)\b",
-    re.IGNORECASE,
-)
 
 class RespostaConciliacao(BaseModel):
     resposta_texto: str = Field(description="Resposta clara em português para o usuário.")
@@ -54,27 +58,34 @@ agente = Agent(
 
 
 def validar_sql_somente_leitura(query_sql: str) -> str | None:
-    """Retorna mensagem de erro se o SQL violar as regras de leitura, ou None se estiver válido."""
-    # Remove comentários de bloco e de linha para evitar bypass
-    sem_comentarios = re.sub(r"/\*.*?\*/", " ", query_sql, flags=re.DOTALL)
-    sem_comentarios = re.sub(r"--.*?$", " ", sem_comentarios, flags=re.MULTILINE)
-    limpa = sem_comentarios.strip()
+    """Valida a query SQL original usando parser léxico (sem mutar a string)."""
+    if not query_sql or not query_sql.strip():
+        return "Erro: Consulta SQL vazia."
 
-    # Permite no máximo um ';' apenas no final da instrução
-    if limpa.endswith(";"):
-        limpa = limpa[:-1].strip()
+    statements = [s for s in sqlparse.parse(query_sql) if str(s).strip()]
+    if len(statements) != 1:
+        return "Erro: Apenas uma consulta SQL por vez é permitida."
 
-    if ";" in limpa:
-        return "Erro: Múltiplos comandos SQL não são permitidos."
-
-    if not re.match(r"^SELECT\b", limpa, re.IGNORECASE):
+    stmt = statements[0]
+    if stmt.get_type() != "SELECT":
         return "Erro: Apenas consultas SELECT são permitidas."
 
-    if PALAVRAS_PROIBIDAS.search(limpa):
-        return "Erro: Comando SQL contém palavra-chave não permitida para leitura."
+    tokens = [t for t in stmt.flatten() if not t.is_whitespace]
+    tem_limit = False
 
-    if not re.search(r"\bLIMIT\s+\d+\b", limpa, re.IGNORECASE):
-        return "Erro: Toda consulta deve incluir a cláusula LIMIT (ex: LIMIT 50)."
+    for i, token in enumerate(tokens):
+        if token.ttype in Comment:
+            return "Erro: Comentários SQL não são permitidos."
+
+        if token.ttype in (Keyword, Keyword.DML, Keyword.DDL):
+            palavra = token.normalized.upper()
+            if palavra in COMANDOS_PROIBIDOS:
+                return f"Erro: Comando '{palavra}' não é permitido."
+            if palavra == "LIMIT" and i + 1 < len(tokens) and tokens[i + 1].ttype in Number.Integer:
+                tem_limit = True
+
+    if not tem_limit:
+        return "Erro: Toda consulta deve incluir LIMIT numérico (ex: LIMIT 50)."
 
     return None
 
@@ -112,8 +123,7 @@ if __name__ == "__main__":
 
     # Teste: quantas linhas tem a planilha?
     resposta = agente.run_sync(
-        input("Qual é a consulta que desejas fazer?\n"),
-        #"Qual o número total de linhas da tabela divergências?",
+        "Qual o número total de linhas da tabela divergências?",
         deps=deps,
     )
     print("=== Resposta ===")

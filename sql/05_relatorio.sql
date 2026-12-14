@@ -60,6 +60,7 @@ FROM conc_achados;
 SELECT COUNT(*) AS qt_divergencias
 FROM divergencias;
 
+GRANT SELECT ON TABLE public.divergencias TO read_only;
 
 -- =====================================================================
 -- 5.2 RESUMO POR PROVEDOR E CATEGORIA

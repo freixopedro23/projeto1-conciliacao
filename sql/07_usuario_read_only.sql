@@ -1,5 +1,5 @@
 -- 1. Criação do usuário (se já existir, ignore este bloco)
-CREATE USER read_only WITH LOGIN PASSWORD '123650';
+CREATE USER read_only WITH LOGIN PASSWORD <SENHA_NO_ENV>; -- Não usarei a senha real para proteger.
 
 -- 2. Restrições de segurança e timeout na própria role
 ALTER USER read_only SET default_transaction_read_only = on;
