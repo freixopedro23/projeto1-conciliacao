@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from pydantic_ai import Agent, RunContext, UsageLimits
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
+from pydantic_ai.models.fallback import FallbackModel
 
 COMANDOS_PROIBIDOS = {
     "DROP", "DELETE", "UPDATE", "INSERT", "ALTER",
@@ -20,6 +21,12 @@ COMANDOS_PROIBIDOS = {
 
 # Carrega as variáveis do arquivo .env antes de iniciar
 load_dotenv()
+
+# Fallback Model para Erros
+modelo = FallbackModel(
+    "google:gemini-3.5-flash-lite",
+    "google:gemini-3.8-flash",
+)
 
 class RespostaConciliacao(BaseModel):
     resposta_texto: str = Field(description="Resposta clara em português para o usuário.")
@@ -44,7 +51,7 @@ class BancoDeps:
 
 
 agente = Agent(
-    "google:gemini-3.5-flash-lite",
+    modelo,
     deps_type=BancoDeps,
     output_type=RespostaConciliacao,
     system_prompt=(

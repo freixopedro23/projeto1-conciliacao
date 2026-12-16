@@ -165,10 +165,24 @@ python src/gerar_dados.py          # volta para a massa original (seed 42)
 └── requirements.txt
 ```
 
+## Extensão: perguntas em linguagem natural (Pydantic AI)
+
+Agente de IA em **Pydantic AI** conectado ao PostgreSQL da conciliação para responder perguntas em português sobre a tabela `divergencias`, com saída estruturada e proteção em três camadas.
+
+### Arquitetura e segurança
+- **Banco de dados (garantia real):** usuário `read_only` com permissão `SELECT` restrita apenas à tabela `divergencias` (sem acesso a `raw`, `stg` ou gabarito), `default_transaction_read_only = on` e `statement_timeout = '5s'`. O `GRANT SELECT` é reaplicado ao final do pipeline para sobreviver a reexecuções.
+- **Guardrail em Python (`sqlparse`):** validação léxica da query original antes da execução, bloqueando múltiplos comandos (`;`), comentários (`--`, `/* */`), comandos DML/DDL (inclusive em CTEs `WITH ... DELETE`) e exigindo `LIMIT` numérico, sem gerar falsos positivos em literais de texto (ex.: `SELECT 'drop'`).
+- **Agente e limites:** saída tipada em `RespostaConciliacao` (`resposta_texto`, `valor_rs`, `num_transacoes`, `sql_usado` capturado direto do `RunContext` de execução, não preenchido livremente pelo modelo) e `UsageLimits` contra loops de chamadas.
+
+### Como rodar
+1. Instale as dependências (incluindo `pydantic-ai`, `pydantic-evals`, `sqlparse` e `pytest`):
+   ```bash
+   pip install -r requirements.txt
+
+
 ## Próximos passos
 
 - **Um tipo de erro novo no gerador** (chargeback ou liquidação parcial), para testar o pipeline contra um problema que ele ainda não conhece e criar a validação correspondente.
-- **Perguntas em linguagem natural:** um agente que responde perguntas em português sobre o banco da conciliação, com SQL somente de leitura e respostas conferidas contra consultas conhecidas.
 - **Webhooks em JSON:** o histórico de status de cada transação, extraído com SQL.
 
 ---

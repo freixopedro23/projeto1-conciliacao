@@ -167,10 +167,25 @@ python src/gerar_dados.py          # back to the original dataset (seed 42)
 
 Code, table names and comments are in Portuguese, matching the business context of the project.
 
+---
+
+## Extension: Natural Language Queries (Pydantic AI)
+
+An AI agent built with **Pydantic AI** connected to the reconciliation PostgreSQL database to answer natural-language questions in Portuguese about the `divergencias` table, featuring structured outputs and three-layer security.
+
+### Architecture & Security
+- **Database layer (hard enforcement):** `read_only` PostgreSQL role with `SELECT` granted exclusively on `divergencias` (blocking `raw`, `stg`, and ground-truth tables), `default_transaction_read_only = on`, and `statement_timeout = '5s'`. The `GRANT SELECT` is re-applied at the end of the pipeline so permissions persist across re-runs.
+- **Python guardrail (`sqlparse`):** lexical validation of the original SQL string before execution, blocking multiple statements (`;`), comments (`--`, `/* */`), and DML/DDL commands (including `WITH ... DELETE` CTEs) while requiring a numeric `LIMIT` and avoiding false positives on string literals (e.g., `SELECT 'drop'`).
+- **Agent & limits:** typed `RespostaConciliacao` output (`resposta_texto`, `valor_rs`, `num_transacoes`, and `sql_usado` captured directly from execution `RunContext` rather than generated freehand by the LLM) plus `UsageLimits` to prevent tool-call loops.
+
+### How to Run
+1. Install dependencies (including `pydantic-ai`, `pydantic-evals`, `sqlparse`, and `pytest`):
+   ```bash
+   pip install -r requirements.txt
+
 ## Next steps
 
 - **A new error type in the generator** (chargeback or partial settlement), to test the pipeline against a problem it doesn't know yet and build the matching validation.
-- **Natural-language questions:** an agent that answers questions in Portuguese about the reconciliation database, with read-only SQL and answers checked against known queries.
 - **JSON webhooks:** each transaction's status history, extracted with SQL.
 
 ---

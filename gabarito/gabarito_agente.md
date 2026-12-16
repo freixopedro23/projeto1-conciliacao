@@ -1,5 +1,7 @@
 # Gabarito da Avaliação do Agente PydanticAI
 
+---
+
 | Pergunta | Script SQL | Resposta Esperada |
 | --- | --- | --- |
 | Qual o valor total de impacto e a quantidade total de divergências? | SQL: SELECT ROUND(SUM(ABS(impacto_rs))::numeric, 2) AS valor_rs, COUNT(*) AS num_transacoes FROM divergencias; | Esperado: valor_rs = 21294.81 & num_transacoes = 125 |
