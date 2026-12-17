@@ -3,6 +3,7 @@ sqlalchemy
 psycopg2-binary
 python-dotenv
 openpyxl
-pydantic-ai
+pydantic-ai==2.81.0
 sqlparse
 pytest
+pydantic-evals==2.81.0
