@@ -60,6 +60,12 @@ FROM conc_achados;
 SELECT COUNT(*) AS qt_divergencias
 FROM divergencias;
 
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'read_only') THEN
+        GRANT SELECT ON TABLE public.divergencias TO read_only;
+    END IF;
+END $$;
 
 -- =====================================================================
 -- 5.2 RESUMO POR PROVEDOR E CATEGORIA
